@@ -7,6 +7,7 @@ import { dataStatus, fetchQuote, type Quote } from '../lib/market';
 import { lookupName } from '../lib/names';
 import { store, useApp } from '../lib/store';
 import { GlobalStrip } from './Global';
+import { TwChipsStrip } from './TwChips';
 
 const INDICES = ['^TWII', '^GSPC', '^IXIC'];
 
@@ -76,6 +77,7 @@ export function MarketPage() {
       </div>
 
       <GlobalStrip />
+      <TwChipsStrip />
 
       <div className="card">
         <div className="card-title">自選股 <span className="muted small">（在個股頁按 ☆ 加入）</span><Help id="change" /></div>

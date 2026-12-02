@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** 量測容器寬度，讓 SVG 以實際像素繪製（文字不變形） */
-function useWidth() {
+export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(640);
   useEffect(() => {

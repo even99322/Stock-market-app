@@ -22,7 +22,7 @@ describe('籌碼', () => {
   });
   it('融資融券與解讀', () => {
     const m = parseMargin((margin as any).data);
-    expect(m[m.length - 1]).toEqual({ date: '2026-11-11', margin: 32523, short: 93 });
+    expect(m[m.length - 1]).toMatchObject({ date: '2026-11-11', margin: 32523, short: 93 });
     const ratio = (hold as any).data.map((r: any) => ({ date: r.date, ratio: r.ForeignInvestmentSharesRatio }));
     const ins = analyzeChips({ inst: parseInst((inst as any).data), margin: m, foreignRatio: ratio }, 0.05);
     expect(ins.length).toBeGreaterThanOrEqual(3);

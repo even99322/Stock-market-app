@@ -148,7 +148,7 @@ export function StockPage({ symbol }: { symbol: string }) {
 
           <RelatedMarkets symbol={sym} industry={industry} refreshSec={app.settings.refreshSec} />
           {/^\d{4,6}[A-Z]?\.(TW|TWO)$/.test(sym) && (
-            <ChipsCard code={sym.split('.')[0]} priceChg20={daily && daily.bars.length > 21 ? daily.bars[daily.bars.length - 1].close / daily.bars[daily.bars.length - 21].close - 1 : undefined} />
+            <ChipsCard code={sym.split('.')[0]} bars={daily?.bars} gmtoffset={daily?.gmtoffset} />
           )}
           <NewsList symbol={sym} name={dailyOnly ? '台指期' : quote.name} />
 
