@@ -1,7 +1,7 @@
 // 帳戶估值、限價單撮合、資產快照（背景定時執行）
 import { executeTrade, findFill, recordEquity, curOf } from './engine';
 import { fetchChart, fetchQuote, fetchUsdTwd, type Quote } from './market';
-import { store } from './store';
+import { cloudGate, store } from './store';
 import type { Account, Currency, Trade } from './types';
 
 export interface CurTotals { cash: number; mv: number; cost: number; unreal: number; total: number }
@@ -80,7 +80,7 @@ export async function refreshPortfolio(force = false) {
   live.rateDemo = fx.demo;
   const t = computeTotals(store.get().account, live.quotes, live.rate);
   const next = recordEquity(store.get().account, t.totalTwd);
-  if (next !== store.get().account) store.update((s) => ({ ...s, account: next }));
+  if (cloudGate.ready() && next !== store.get().account) store.update((s) => ({ ...s, account: next }));
   return t;
 }
 

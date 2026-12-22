@@ -6,7 +6,7 @@ import {
 } from 'firebase/auth';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, type Firestore, type Unsubscribe } from 'firebase/firestore';
 import { useSyncExternalStore } from 'react';
-import { store } from './store';
+import { cloudGate, store } from './store';
 import type { AppState } from './types';
 
 export type SyncStatus = 'off' | 'signed-out' | 'connecting' | 'synced' | 'syncing' | 'error';
@@ -94,6 +94,7 @@ async function attach(userId: string) {
       await push();
     }
     set({ status: 'synced', lastSync: Date.now(), message: '' });
+    cloudGate.open();
   } catch (e: any) {
     set({ status: 'error', message: '讀取雲端資料失敗：' + (e?.code || e?.message || e) });
   }
@@ -121,23 +122,25 @@ function detach() {
 }
 
 export async function initSync() {
+  setTimeout(cloudGate.open, 30_000);
   detach();
   unsubAuth?.(); unsubAuth = null;
   if (app) { await deleteApp(app).catch(() => {}); app = null; auth = null; db = null; }
   const cfg = parseConfig(store.get().settings.firebaseConfig);
-  if (!cfg) { set({ status: 'off', email: undefined, message: '' }); return; }
+  if (!cfg) { set({ status: 'off', email: undefined, message: '' }); cloudGate.open(); return; }
   try {
     app = initializeApp(cfg, 'stocksim');
     auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
     db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   } catch (e: any) {
     set({ status: 'error', message: 'Firebase 設定錯誤：' + (e?.message || e) });
+    cloudGate.open();
     return;
   }
   set({ status: 'signed-out', message: '' });
   unsubAuth = onAuthStateChanged(auth, (user) => {
     if (user) { set({ email: user.email || '' }); attach(user.uid); }
-    else { detach(); set({ status: 'signed-out', email: undefined }); }
+    else { detach(); set({ status: 'signed-out', email: undefined }); cloudGate.open(); }
   });
 }
 

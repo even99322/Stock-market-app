@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { UpdateBanner } from './components/UpdateBanner';
-import { go, UiProvider, useRoute, useUi } from './components/ui';
+import { go, Spinner, UiProvider, useRoute, useUi } from './components/ui';
 import { fmtNum, fmtPrice } from './lib/format';
 import { loadTwData } from './lib/names';
 import { checkOrders, refreshPortfolio } from './lib/portfolio';
-import { useApp } from './lib/store';
+import { cloudGate, store, useApp } from './lib/store';
 import { initSync, useSync } from './lib/sync';
 import { LearnPage } from './pages/Learn';
 import { MarketPage } from './pages/Market';
@@ -18,9 +18,13 @@ import { ReplayPage } from './pages/Replay';
 import { SettingsPage } from './pages/Settings';
 import { StockPage } from './pages/Stock';
 
+// 量化分頁（含股票名單與歷史營收）較大，用到時才載入
+const QuantPage = lazy(() => import('./pages/Quant').then((m) => ({ default: m.QuantPage })));
+
 const NAV = [
   { page: 'market', label: '市場', icon: '📈' },
   { page: 'sectors', label: '板塊', icon: '🧭' },
+  { page: 'quant', label: '量化', icon: '🧮' },
   { page: 'portfolio', label: '帳戶', icon: '💼' },
   { page: 'replay', label: '回放', icon: '⏪' },
   { page: 'learn', label: '學習', icon: '📘' },
@@ -43,14 +47,23 @@ function Shell() {
     initSync();
     loadTwData();
     const tick = async () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || !cloudGate.ready()) return;
       const filled = await checkOrders();
       for (const t of filled) toast(`${t.note || '掛單成交'}：${t.side === 'buy' ? '買進' : '賣出'} ${t.name} ${fmtNum(t.qty)} 股 @ ${fmtPrice(t.price, t.market)}`, 'info');
       refreshPortfolio().catch(() => {});
     };
-    const first = setTimeout(tick, 1500);
+    let first: ReturnType<typeof setTimeout> | undefined;
+    cloudGate.wait().then(() => { first = setTimeout(tick, 1500); });
+    // 有上線中的量化模型：背景補上最新的換股決定（每個交易日最多一次）
+    const auto = setTimeout(() => {
+      if (!store.get().quant?.live?.some((x) => !x.stopped)) return;
+      import('./lib/quant/session').then((q) => {
+        q.onLiveSignal((m) => toast(`量化模型「${m.name}」有新的換股名單`, 'info'));
+        q.autoUpdateLive();
+      }).catch(() => {});
+    }, 8000);
     const t = setInterval(tick, 60_000);
-    return () => { clearTimeout(first); clearInterval(t); };
+    return () => { clearTimeout(first); clearTimeout(auto); clearInterval(t); };
   }, []); // eslint-disable-line
 
   const active = route.page === 'stock' || route.page === 'global' || route.page === 'twchips' ? 'market' : route.page === 'company' ? 'sectors' : route.page === 'course' ? 'learn' : route.page;
@@ -63,6 +76,7 @@ function Shell() {
     case 'replay': body = <ReplayPage key={route.arg || 'home'} id={route.arg} />; break;
     case 'global': body = <GlobalPage />; break;
     case 'twchips': body = <TwChipsPage />; break;
+    case 'quant': body = <Suspense fallback={<div className="center"><Spinner /></div>}><QuantPage /></Suspense>; break;
     case 'learn': body = <LearnPage />; break;
     case 'course': body = <CoursePage key={route.arg || 'home'} id={route.arg} />; break;
     case 'settings': body = <SettingsPage />; break;

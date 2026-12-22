@@ -157,5 +157,7 @@ export interface AppState {
   settings: Settings;
   /** 課程進度：lessonId → 完成時間 */
   course?: { done: Record<string, number> };
+  /** 量化模型：自訂參數與模擬上線紀錄 */
+  quant?: import('./quant/session').QuantState;
   updatedAt: number;
 }

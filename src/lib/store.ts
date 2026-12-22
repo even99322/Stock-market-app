@@ -84,6 +84,18 @@ export const store = {
   },
 };
 
+/**
+ * 開啟程式後，要先確認雲端有沒有較新的資料，背景自動寫入（資產快照、掛單撮合、量化紀錄）才能開始，
+ * 否則這台裝置的舊資料會因為「剛剛被更新過」而蓋掉另一台裝置較新的資料。最多等 30 秒。
+ */
+let gateOpen = false;
+const waiting = new Set<() => void>();
+export const cloudGate = {
+  ready: () => gateOpen,
+  open() { gateOpen = true; waiting.forEach((f) => f()); waiting.clear(); },
+  wait: () => (gateOpen ? Promise.resolve() : new Promise<void>((r) => waiting.add(r))),
+};
+
 export function useApp(): AppState {
   return useSyncExternalStore(store.subscribe, store.get);
 }

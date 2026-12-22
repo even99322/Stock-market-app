@@ -26,12 +26,33 @@ export function splitFundName(long?: string): { name?: string; issuer?: string }
   return m ? { issuer: m[1].trim(), name: m[2].trim() } : { name: long };
 }
 
+/**
+ * Yahoo 在收盤後整理資料的期間，當天日線的收盤價會是空值，實際收盤價只在 meta.regularMarketPrice。
+ * 補上這一格，圖表與模型才不會少掉最新一天。直接修改傳入的陣列。
+ */
+export function fillLastClose(res: any): void {
+  const ts: number[] = res?.timestamp || [], q = res?.indicators?.quote?.[0], m = res?.meta;
+  const i = ts.length - 1;
+  if (i < 0 || !q?.close || q.close[i] != null || !(m?.regularMarketPrice > 0) || !m.regularMarketTime) return;
+  const day = (t: number) => Math.floor((t + (m.gmtoffset || 0)) / 86400);
+  if (day(ts[i]) !== day(m.regularMarketTime)) return;
+  const p = m.regularMarketPrice;
+  q.close[i] = p;
+  if (q.open?.[i] != null) {
+    if (q.high?.[i] != null) q.high[i] = Math.max(q.high[i], p);
+    if (q.low?.[i] != null) q.low[i] = Math.min(q.low[i], p);
+  }
+  const adj = res.indicators?.adjclose?.[0]?.adjclose;
+  if (adj && adj[i] == null) adj[i] = p;
+}
+
 async function fetchYahoo(symbol: string, range: string): Promise<ChartData> {
   const interval = RANGES[range]?.interval || '1d';
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`;
   const data = await getJSON<any>(url);
   const res = data?.chart?.result?.[0];
   if (!res) throw new HttpError(404, data?.chart?.error?.description || '找不到此代號');
+  fillLastClose(res);
   const meta = res.meta || {};
   const ts: number[] = res.timestamp || [];
   const q = res.indicators?.quote?.[0] || {};
