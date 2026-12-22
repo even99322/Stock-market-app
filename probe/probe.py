@@ -1,6 +1,8 @@
 # 研究用歷史資料：TW 當時成交值前段班（證交所逐日全市場行情）、US 當時 S&P 500 成分股；Yahoo 還原日線
 import subprocess, sys
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "numpy", "--break-system-packages"], check=False)
+import site, importlib
+sys.path.append(site.getusersitepackages()); importlib.invalidate_caches()
 import urllib.request, urllib.parse, urllib.error, os, gzip, time, json, io, re, csv, datetime as dt, threading, queue
 import numpy as np
 os.makedirs("samples", exist_ok=True)
